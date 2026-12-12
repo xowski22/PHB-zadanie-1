@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Find the Function: jak działa nasze rozwiązanie</title>
+<style>
+  :root {
+    --bg: #f7f7f5; --card: #ffffff; --ink: #1d1d1f; --muted: #6b6b70; --line: #e3e3e0;
+    --bm25: #2f6fde; --emb: #c2557a; --hyb: #1f9d6b; --gold: #1f9d6b; --gold-bg: #e6f6ee; --miss: #b8b8b8;
+    --code-bg: #f2f2ef;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #17171a; --card: #202024; --ink: #ececef; --muted: #9a9aa2; --line: #333338;
+      --bm25: #6d9cf0; --emb: #e284a6; --hyb: #4cc795; --gold: #4cc795; --gold-bg: #1d3a2e; --miss: #55555b;
+      --code-bg: #2a2a2f;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+         font: 16px/1.55 -apple-system, "Segoe UI", Inter, Roboto, sans-serif; }
+  main { max-width: 920px; margin: 0 auto; padding: 32px 20px 64px; }
+  h1 { font-size: 28px; margin: 0 0 4px; }
+  h2 { font-size: 20px; margin: 0 0 8px; display: flex; align-items: center; gap: 10px; }
+  .step { display: inline-grid; place-items: center; width: 28px; height: 28px; border-radius: 50%;
+          font-size: 14px; color: #fff; flex: none; }
+  .sub { color: var(--muted); margin: 0 0 24px; }
+  section { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 22px 24px; margin: 18px 0; }
+  p { margin: 8px 0; }
+  .muted { color: var(--muted); }
+  code, pre { font-family: "JetBrains Mono", ui-monospace, Menlo, monospace; font-size: 13px; }
+  pre { background: var(--code-bg); border-radius: 8px; padding: 12px 14px; overflow-x: auto; margin: 8px 0; white-space: pre; }
+  .query { font-size: 19px; font-weight: 600; padding: 14px 16px; border-left: 4px solid var(--ink); background: var(--code-bg); border-radius: 0 8px 8px 0; }
+
+  /* pipeline */
+  .pipe { display: grid; grid-template-columns: 1fr 24px 1.1fr 24px 1fr 24px 1fr; align-items: center; gap: 4px; margin-top: 10px; }
+  .box { border: 1.5px solid var(--line); border-radius: 10px; padding: 10px; text-align: center; font-size: 14px; background: var(--card); }
+  .box b { display: block; font-size: 15px; }
+  .arrow { text-align: center; color: var(--muted); font-size: 20px; }
+  .stack { display: grid; gap: 8px; }
+  .b-bm25 { border-color: var(--bm25); } .b-emb { border-color: var(--emb); } .b-hyb { border-color: var(--hyb); }
+
+  /* chips */
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0; }
+  .chip { border-radius: 8px; padding: 6px 10px; border: 1.5px solid var(--line); font-size: 14px; text-align: center; min-width: 74px; }
+  .chip .w { font-family: ui-monospace, monospace; font-weight: 700; display: block; }
+  .chip .df { font-size: 12px; color: var(--muted); }
+  .chip.hit { border-color: var(--gold); background: var(--gold-bg); }
+  .tok-hit { background: var(--gold-bg); outline: 1.5px solid var(--gold); border-radius: 3px; }
+
+  /* bars */
+  .rows { display: grid; gap: 10px; margin-top: 12px; }
+  .row { display: grid; grid-template-columns: 150px 1fr 56px; gap: 10px; align-items: center; }
+  .row .lbl { font-size: 14px; }
+  .row .lbl small { display: block; color: var(--muted); font-size: 12px; }
+  .row.gold .lbl { color: var(--gold); font-weight: 700; }
+  .track { height: 26px; background: var(--code-bg); border-radius: 6px; display: flex; overflow: hidden; }
+  .seg { height: 100%; display: flex; align-items: center; justify-content: center; font-size: 12px; color: #fff;
+         white-space: nowrap; overflow: hidden; border-right: 1px solid var(--card); transition: width .25s; }
+  .num { font-family: ui-monospace, monospace; font-size: 14px; text-align: right; }
+  .rank { display: inline-block; min-width: 26px; font-weight: 700; }
+
+  details { margin-top: 6px; }
+  summary { cursor: pointer; color: var(--muted); font-size: 14px; }
+
+  /* slider */
+  .slider { display: grid; grid-template-columns: auto 1fr auto; gap: 12px; align-items: center; margin: 14px 0 4px; font-size: 14px; }
+  input[type=range] { width: 100%; accent-color: var(--hyb); }
+  .formula { font-family: ui-monospace, monospace; font-size: 15px; background: var(--code-bg); padding: 10px 12px; border-radius: 8px; }
+  .formula .wv { color: var(--hyb); font-weight: 700; }
+
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+  @media (max-width: 760px) { .grid2, .pipe { grid-template-columns: 1fr; } .arrow { transform: rotate(90deg); } }
+  .legend { display: flex; gap: 16px; font-size: 13px; color: var(--muted); margin-top: 6px; flex-wrap: wrap; }
+  .sw { display: inline-block; width: 12px; height: 12px; border-radius: 3px; vertical-align: -1px; margin-right: 5px; }
+  table { border-collapse: collapse; width: 100%; font-size: 15px; }
+  td, th { padding: 8px 10px; border-bottom: 1px solid var(--line); text-align: left; }
+  th { color: var(--muted); font-weight: 600; font-size: 13px; }
+  td.n { font-family: ui-monospace, monospace; text-align: right; }
+  .vec { font-family: ui-monospace, monospace; font-size: 13px; color: var(--muted); }
+  svg text { fill: var(--muted); font-size: 12px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Find the Function: jak działa nasze rozwiązanie</h1>
+  <p class="sub">Prawdziwy przykład z dev (pula 0, zapytanie <code id="qid"></code>): krok po kroku od zapytania do rankingu.</p>
+
+  <section>
+    <h2><span class="step" style="background:var(--ink)">?</span>Problem</h2>
+    <p>Dostajemy opis po angielsku i <b>1000 funkcji bez nazw i bez komentarzy</b>. Trzeba je posortować tak, żeby właściwa była jak najwyżej.</p>
+    <div class="query" id="query"></div>
+    <p class="muted">Właściwa funkcja: zwróć uwagę, że nazywa się <code>Func</code>, a zmienne to <code>arg_0</code>, <code>arg_1</code>, więc nazwy nic nie mówią:</p>
+    <pre id="goldcode"></pre>
+
+    <p style="margin-top:18px"><b>Cały system w jednym obrazku</b></p>
+    <div class="pipe">
+      <div class="box"><b>Zapytanie</b>+ 1000 funkcji z puli</div>
+      <div class="arrow">→</div>
+      <div class="stack">
+        <div class="box b-bm25"><b style="color:var(--bm25)">① BM25</b>wspólne słowa</div>
+        <div class="box b-emb"><b style="color:var(--emb)">② Embeddingi</b>podobne znaczenie</div>
+      </div>
+      <div class="arrow">→</div>
+      <div class="box b-hyb"><b style="color:var(--hyb)">③ Fuzja</b>wspólna skala + ważona suma</div>
+      <div class="arrow">→</div>
+      <div class="box"><b>Top 100</b>do pliku CSV</div>
+    </div>
+  </section>
+
+  <section>
+    <h2><span class="step" style="background:var(--bm25)">1</span>BM25: liczenie wspólnych słów</h2>
+    <p>Zapytanie i kod dzielimy na słowa (<code>user_id</code> → <code>user</code>, <code>id</code>), wyrzucamy <code>Func</code>, <code>arg_N</code> i słowa typu „the”, „for”.
+       Pod każdym słowem: <b>w ilu z 1000 funkcji występuje</b>. Im rzadsze słowo, tym więcej jest warte. Zielone słowa występują we właściwej funkcji.</p>
+    <div class="chips" id="chips"></div>
+    <p>Punkty to suma wkładów pasujących słów. Każdy kolor to jedno słowo. Pokazane: top 3 z 1000 + jeden kandydat do porównania („…”):</p>
+    <div class="rows" id="bm25rows"></div>
+    <div class="legend" id="bm25legend"></div>
+    <p class="muted" id="bm25note"></p>
+  </section>
+
+  <section>
+    <h2><span class="step" style="background:var(--emb)">2</span>Embeddingi: podobne znaczenie</h2>
+    <p>Model sieci neuronowej (<b id="embname"></b>) zamienia każdy tekst na <b>wektor 768 liczb</b>. Teksty o podobnym znaczeniu dają podobne wektory, nawet gdy nie mają wspólnych słów.</p>
+    <div class="grid2">
+      <div>
+        <p class="vec">„Delete all database records…” → [0.12, −0.48, 0.07, …]<br>
+        <code>…delete().where(…user_id…)</code> → [0.10, −0.51, 0.02, …]</p>
+        <p>Podobieństwo = cosinus kąta między wektorami. Wektory kandydatów liczymy <b>raz</b> i zapisujemy w <code>cache/</code>, więc samo szukanie to jedno mnożenie macierzy.</p>
+      </div>
+      <svg id="space" viewBox="-20 0 380 160" style="width:100%;max-height:220px" role="img" aria-label="Szkic przestrzeni wektorów"></svg>
+    </div>
+    <div class="rows" id="embrows"></div>
+    <p class="muted" id="embnote"></p>
+  </section>
+
+  <section>
+    <h2><span class="step" style="background:var(--hyb)">3</span>Fuzja: łączymy oba wyniki</h2>
+    <p>BM25 daje punkty typu 6.5, a cosinus typu 0.7, więc skale są różne. Dlatego w każdej puli zamieniamy wyniki na <b>z-score</b>: „o ile odchyleń standardowych kandydat jest lepszy od przeciętnego z 1000”. Potem liczymy ważoną sumę:</p>
+    <div class="formula">wynik = (1 − <span class="wv" id="w1"></span>) · z<sub>BM25</sub> + <span class="wv" id="w2"></span> · z<sub>emb</sub></div>
+    <div class="slider">
+      <span>tylko BM25</span>
+      <input type="range" id="w" min="0" max="1" step="0.1">
+      <span>tylko embeddingi</span>
+    </div>
+    <p class="muted">Przesuń suwak: ranking poniżej przelicza się na żywo.</p>
+    <div class="rows" id="hybrows"></div>
+    <div class="legend">
+      <span><span class="sw" style="background:var(--bm25)"></span>część z BM25</span>
+      <span><span class="sw" style="background:var(--emb)"></span>część z embeddingów</span>
+    </div>
+
+    <p style="margin-top:22px"><b>Cały dev (5000 zapytań): MRR@100 w zależności od wagi w</b></p>
+    <svg id="sweep" viewBox="0 0 640 240" style="width:100%" role="img" aria-label="MRR@100 vs waga w"></svg>
+    <p class="muted" id="sweepnote"></p>
+  </section>
+
+  <section>
+    <h2><span class="step" style="background:var(--ink)">✓</span>Wyniki na dev</h2>
+    <table id="results"><tr><th>Metoda</th><th style="text-align:right">MRR@100</th><th style="text-align:right">Recall@1</th><th style="text-align:right">Recall@10</th></tr></table>
+    <p class="muted">Recall@1 = jak często właściwa funkcja jest na 1. miejscu; Recall@10 = jak często jest w top 10.</p>
+  </section>
+</main>
+
+<script>
+const EX = {"query": "Delete all database records for the given user_id.", "query_tokens": ["delete", "all", "database", "record", "given", "user", "id"], "gold_code": "def Func(arg_0, arg_1):\n    arg_0.execute(\n        remote_checkpoints.delete().where(\n            remote_checkpoints.c.user_id == arg_1,\n        )\n    )", "gold_tokens": ["execute", "remote", "checkpoint", "delete", "where", "remote", "checkpoint", "user", "id"], "df": {"delete": 17, "all": 35, "database": 7, "record": 15, "given": 6, "user": 37, "id": 119}, "ranks": {"bm25": 2, "emb": 2, "hybrid": 1}, "top": {"bm25": [{"id": "Dc00404", "gold": false, "score": 6.57, "code": "def Func(arg_0, arg_1, arg_2,\n                       arg_3=None):\n    arg_4 = record_delete_fields(\n        arg_0, arg_1,\n        arg_2=arg_2)\n    return record_add_fields(\n        arg_0, arg_1, arg_4,\n        arg_3=arg_3)", "bm25_terms": {"delete": 6.0, "record": 7.38}}, {"id": "Dc00411", "gold": true, "score": 6.47, "code": "def Func(arg_0, arg_1):\n    arg_0.execute(\n        remote_checkpoints.delete().where(\n            remote_checkpoints.c.user_id == arg_1,\n        )\n    )", "bm25_terms": {"delete": 5.65, "user": 4.58, "id": 2.97}}, {"id": "Dc00939", "gold": false, "score": 6.0, "code": "def Func(arg_0, arg_1, arg_2=False):\n        if isinstance(arg_1, str):\n            arg_1 = [arg_1]\n        arg_0.user_methods = arg_1\n        arg_0.forced = arg_2\n        if set(arg_0.user_methods).difference(arg_0.all_methods):\n            raise Exception(\"One of the given methods is not available for this mixture\")\n        if not arg_0.user_methods and arg_0.forced:\n            raise Exception('Only user specified", "bm25_terms": {"all": 2.84, "given": 4.28, "user": 5.17}}], "emb": [{"id": "Dc00100", "gold": false, "score": 5.2, "code": "def Func(arg_0):\n        arg_0._unregister_links()\n        arg_0._unregister_hooks()\n        arg_0._unregister_external_files()\n        arg_0.get_table()._dev_remove_record_without_unregistering(arg_0)\n        arg_0._table = None\n        arg_0._data = None", "bm25_terms": {"record": 5.12}}, {"id": "Dc00411", "gold": true, "score": 4.79, "code": "def Func(arg_0, arg_1):\n    arg_0.execute(\n        remote_checkpoints.delete().where(\n            remote_checkpoints.c.user_id == arg_1,\n        )\n    )", "bm25_terms": {"delete": 5.65, "user": 4.58, "id": 2.97}}, {"id": "Dc00404", "gold": false, "score": 4.35, "code": "def Func(arg_0, arg_1, arg_2,\n                       arg_3=None):\n    arg_4 = record_delete_fields(\n        arg_0, arg_1,\n        arg_2=arg_2)\n    return record_add_fields(\n        arg_0, arg_1, arg_4,\n        arg_3=arg_3)", "bm25_terms": {"delete": 6.0, "record": 7.38}}], "hybrid": [{"id": "Dc00411", "gold": true, "score": 5.13, "code": "def Func(arg_0, arg_1):\n    arg_0.execute(\n        remote_checkpoints.delete().where(\n            remote_checkpoints.c.user_id == arg_1,\n        )\n    )", "bm25_terms": {"delete": 5.65, "user": 4.58, "id": 2.97}}, {"id": "Dc00404", "gold": false, "score": 4.8, "code": "def Func(arg_0, arg_1, arg_2,\n                       arg_3=None):\n    arg_4 = record_delete_fields(\n        arg_0, arg_1,\n        arg_2=arg_2)\n    return record_add_fields(\n        arg_0, arg_1, arg_4,\n        arg_3=arg_3)", "bm25_terms": {"delete": 6.0, "record": 7.38}}, {"id": "Dc00100", "gold": false, "score": 4.61, "code": "def Func(arg_0):\n        arg_0._unregister_links()\n        arg_0._unregister_hooks()\n        arg_0._unregister_external_files()\n        arg_0.get_table()._dev_remove_record_without_unregistering(arg_0)\n        arg_0._table = None\n        arg_0._data = None", "bm25_terms": {"record": 5.12}}]}, "gold_z": {"bm25": 6.47, "emb": 4.79}, "cands": [{"id": "Dc00404", "gold": false, "zb": 6.57, "ze": 4.35, "code": "def Func(arg_0, arg_1, arg_2,\n                       arg_3=None):\n    arg_4 = record_delete_fields(\n        arg_0, arg_1,\n        arg_2=arg_2)\n    return record_add_fields(\n        arg_0, arg_1, arg_4,\n        arg_3=arg_3)", "bm25_terms": {"delete": 6.0, "record": 7.38}}, {"id": "Dc00411", "gold": true, "zb": 6.47, "ze": 4.79, "code": "def Func(arg_0, arg_1):\n    arg_0.execute(\n        remote_checkpoints.delete().where(\n            remote_checkpoints.c.user_id == arg_1,\n        )\n    )", "bm25_terms": {"delete": 5.65, "user": 4.58, "id": 2.97}}, {"id": "Dc00939", "gold": false, "zb": 6.0, "ze": 2.62, "code": "def Func(arg_0, arg_1, arg_2=False):\n        if isinstance(arg_1, str):\n            arg_1 = [arg_1]\n        arg_0.user_methods = arg_1\n        arg_0.forced = arg_2\n        if set(arg_0.user_methods).difference(arg_0.all_methods):\n            raise Exception(\"One of the given methods is not available for this mixture\")\n        if not arg_0.user_methods and arg_0.forced:\n            raise Exception('Only user specified", "bm25_terms": {"all": 2.84, "given": 4.28, "user": 5.17}}, {"id": "Dc00100", "gold": false, "zb": 2.25, "ze": 5.2, "code": "def Func(arg_0):\n        arg_0._unregister_links()\n        arg_0._unregister_hooks()\n        arg_0._unregister_external_files()\n        arg_0.get_table()._dev_remove_record_without_unregistering(arg_0)\n        arg_0._table = None\n        arg_0._data = None", "bm25_terms": {"record": 5.12}}], "qid": "Dq00516", "w_best": 0.8};
+const SWEEP = [{"w": 0.0, "mrr": 0.5471}, {"w": 0.1, "mrr": 0.5603}, {"w": 0.2, "mrr": 0.5723}, {"w": 0.3, "mrr": 0.5866}, {"w": 0.4, "mrr": 0.6001}, {"w": 0.5, "mrr": 0.6151}, {"w": 0.6, "mrr": 0.6318}, {"w": 0.7, "mrr": 0.647}, {"w": 0.8, "mrr": 0.6544}, {"w": 0.9, "mrr": 0.653}, {"w": 1.0, "mrr": 0.6279}];
+const RESULTS = [{"name": "Losowo", "mrr": 0.005, "r1": 0.001, "r10": 0.01}, {"name": "BM25", "mrr": 0.5470669209742166, "r1": 0.4666, "r10": 0.7016}, {"name": "Embeddingi (bge-base)", "mrr": 0.6279369223189515, "r1": 0.5494, "r10": 0.7752}, {"name": "BM25 + embeddingi, w=0.8", "mrr": 0.6544439719582578, "r1": 0.5762, "r10": 0.8008}];
+const EMB_NAME = "BAAI/bge-base-en-v1.5";
+const PALETTE = ["#2f6fde","#e08a1e","#8a5cd6","#1f9d6b","#c2557a","#3aa6b9","#9a7b4f"];
+
+const $ = id => document.getElementById(id);
+const esc = s => s.replace(/[&<>]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;"}[c]));
+const label = c => (c.gold ? "✓ właściwa" : "inna funkcja") + `<small>${c.id}</small>`;
+
+$("qid").textContent = EX.qid;
+$("query").textContent = "„" + EX.query + "”";
+$("embname").textContent = EMB_NAME;
+
+// gold code with matched words highlighted
+const hitWords = new Set(EX.query_tokens.filter(t => EX.gold_tokens.includes(t)));
+$("goldcode").innerHTML = esc(EX.gold_code).replace(/[A-Za-z]+/g, w => {
+  const n = w.toLowerCase().replace(/s$/, "");
+  return hitWords.has(n) && !/^(Func|arg)$/.test(w) ? `<span class="tok-hit">${w}</span>` : w;
+});
+
+// chips
+$("chips").innerHTML = EX.query_tokens.map(t =>
+  `<div class="chip ${hitWords.has(t) ? "hit" : ""}"><span class="w">${t}</span><span class="df">w ${EX.df[t]}/1000</span></div>`).join("");
+
+// BM25 stacked bars (candidates sorted by BM25)
+const terms = [...new Set(EX.cands.flatMap(c => Object.keys(c.bm25_terms)))];
+const colorOf = Object.fromEntries(terms.map((t, i) => [t, PALETTE[i % PALETTE.length]]));
+const bm25tot = c => Object.values(c.bm25_terms).reduce((a, b) => a + b, 0);
+const byBm25 = [...EX.cands].sort((a, b) => bm25tot(b) - bm25tot(a));
+const maxB = Math.max(...byBm25.map(bm25tot));
+$("bm25rows").innerHTML = byBm25.map((c, i) => `
+  <div class="row ${c.gold ? "gold" : ""}"><div class="lbl"><span class="rank">${i < 3 ? "#" + (i + 1) : "…"}</span>${label(c)}</div>
+  <div class="track">${Object.entries(c.bm25_terms).map(([t, v]) =>
+     `<div class="seg" style="width:${v / maxB * 100}%;background:${colorOf[t]}" title="${t}: ${v}">${t}</div>`).join("")}</div>
+  <div class="num">${bm25tot(c).toFixed(2)}</div></div>
+  <details style="grid-column:1/-1"><summary>pokaż kod ${c.id}</summary><pre>${esc(c.code)}</pre></details>`).join("");
+$("bm25legend").innerHTML = terms.map(t => `<span><span class="sw" style="background:${colorOf[t]}"></span>${t}</span>`).join("");
+const bWin = byBm25[0];
+$("bm25note").textContent = bWin.gold ? "BM25 trafia na 1. miejsce." :
+  `BM25 stawia właściwą funkcję na miejscu ${EX.ranks.bm25}: inna funkcja ma rzadkie słowa „${Object.keys(bWin.bm25_terms).join("”, „")}” i wygrywa minimalnie.`;
+
+// embeddings bars
+const byEmb = [...EX.cands].sort((a, b) => b.ze - a.ze);
+const maxE = Math.max(...byEmb.map(c => c.ze));
+$("embrows").innerHTML = byEmb.map((c, i) => `
+  <div class="row ${c.gold ? "gold" : ""}"><div class="lbl"><span class="rank">${i < 3 ? "#" + (i + 1) : "…"}</span>${label(c)}</div>
+  <div class="track"><div class="seg" style="width:${Math.max(0, c.ze) / maxE * 100}%;background:var(--emb)"></div></div>
+  <div class="num">z=${c.ze.toFixed(2)}</div></div>`).join("");
+$("embnote").textContent = `Embeddingi też stawiają właściwą funkcję na miejscu ${EX.ranks.emb}, ale mylą się w innym miejscu niż BM25. To dlatego połączenie działa.`;
+
+// sketch: one axis, distance from the query grows as similarity drops
+(function () {
+  const y0 = 80, qx = 22;
+  let s = `<line x1="${qx}" y1="${y0}" x2="350" y2="${y0}" stroke="var(--line)" stroke-width="2"/>`;
+  s += `<circle cx="${qx}" cy="${y0}" r="7" fill="var(--ink)"/><text x="${qx}" y="${y0 + 26}" text-anchor="middle">zapytanie</text>`;
+  byEmb.forEach((c, i) => {
+    const x = 62 + (maxE - c.ze) * 100, up = i % 2 === 0;
+    const ty = up ? y0 - 18 : y0 + 26;
+    s += `<circle cx="${x}" cy="${y0}" r="${c.gold ? 8 : 6}" fill="${c.gold ? "var(--gold)" : "var(--miss)"}"/>`;
+    s += `<text x="${x}" y="${ty}" text-anchor="middle" ${c.gold ? 'style="fill:var(--gold);font-weight:700"' : ""}>${c.id}${c.gold ? " ✓" : ""}</text>`;
+  });
+  s += `<text x="350" y="150" text-anchor="end" style="font-size:11px">szkic: bliżej zapytania = podobniejsze znaczenie</text>`;
+  $("space").innerHTML = s;
+})();
+
+// fusion with slider
+function renderHybrid(w) {
+  $("w1").textContent = w.toFixed(1); $("w2").textContent = w.toFixed(1);
+  const rows = EX.cands.map(c => ({ c, b: (1 - w) * c.zb, e: w * c.ze })).map(r => ({ ...r, s: r.b + r.e }))
+                       .sort((a, b) => b.s - a.s);
+  const mx = Math.max(...EX.cands.map(c => Math.max(c.zb, c.ze)));
+  $("hybrows").innerHTML = rows.map((r, i) => `
+    <div class="row ${r.c.gold ? "gold" : ""}"><div class="lbl"><span class="rank">${i < 3 ? "#" + (i + 1) : "…"}</span>${label(r.c)}</div>
+    <div class="track"><div class="seg" style="width:${Math.max(0, r.b) / mx * 100}%;background:var(--bm25)"></div>
+    <div class="seg" style="width:${Math.max(0, r.e) / mx * 100}%;background:var(--emb)"></div></div>
+    <div class="num">${r.s.toFixed(2)}</div></div>`).join("");
+  drawSweep(w);
+}
+
+function drawSweep(cur) {
+  const W = 640, H = 240, L = 50, R = 20, T = 14, B = 34;
+  const ys = SWEEP.map(d => d.mrr), lo = Math.floor(Math.min(...ys) * 20) / 20, hi = Math.ceil(Math.max(...ys) * 20) / 20;
+  const x = w => L + w * (W - L - R), y = v => T + (hi - v) / (hi - lo) * (H - T - B);
+  let s = "";
+  for (let v = lo; v <= hi + 1e-9; v += 0.05) {
+    s += `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="${L - 8}" y="${y(v) + 4}" text-anchor="end">${v.toFixed(2)}</text>`;
+  }
+  SWEEP.forEach(d => { s += `<text x="${x(d.w)}" y="${H - 14}" text-anchor="middle">${d.w.toFixed(1)}</text>`; });
+  s += `<text x="${(L + W - R) / 2}" y="${H - 1}" text-anchor="middle">waga embeddingów w</text>`;
+  s += `<polyline fill="none" stroke="var(--hyb)" stroke-width="2.5" points="${SWEEP.map(d => `${x(d.w)},${y(d.mrr)}`).join(" ")}"/>`;
+  const best = SWEEP.reduce((a, b) => b.mrr > a.mrr ? b : a);
+  SWEEP.forEach(d => {
+    const c = d.w === 0 ? "var(--bm25)" : d.w === 1 ? "var(--emb)" : "var(--hyb)";
+    s += `<circle cx="${x(d.w)}" cy="${y(d.mrr)}" r="${Math.abs(d.w - cur) < 1e-6 ? 7 : 4}" fill="${c}" stroke="var(--card)" stroke-width="2"><title>w=${d.w}: MRR ${d.mrr.toFixed(4)}</title></circle>`;
+  });
+  const cd = SWEEP.find(d => Math.abs(d.w - cur) < 1e-6);
+  if (cd) s += `<text x="${x(cd.w)}" y="${y(cd.mrr) - 12}" text-anchor="middle" style="fill:var(--ink);font-weight:700">${cd.mrr.toFixed(3)}</text>`;
+  s += `<text x="${x(0) + 6}" y="${y(SWEEP[0].mrr) + 18}" style="fill:var(--bm25)">tylko BM25</text>`;
+  const last = SWEEP[SWEEP.length - 1];
+  s += `<text x="${x(1) - 6}" y="${y(last.mrr) + 18}" text-anchor="end" style="fill:var(--emb)">tylko embeddingi</text>`;
+  $("sweep").innerHTML = s;
+  $("sweepnote").textContent = `Najlepiej przy w = ${best.w.toFixed(1)} (MRR ${best.mrr.toFixed(3)}). Połączenie jest lepsze niż każda metoda z osobna.`;
+}
+
+$("w").value = EX.w_best;
+$("w").addEventListener("input", e => renderHybrid(+e.target.value));
+renderHybrid(EX.w_best);
+
+$("results").innerHTML += RESULTS.map(r => `<tr><td>${r.name}</td><td class="n">${r.mrr.toFixed(3)}</td><td class="n">${r.r1.toFixed(3)}</td><td class="n">${r.r10.toFixed(3)}</td></tr>`).join("");
+</script>
+</body>
+</html>

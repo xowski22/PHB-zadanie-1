@@ -7,3 +7,9 @@ docs/*.log
 docs/*.out
 docs/*.fls
 docs/*.fdb_latexmk
+
+# local ML env and cached embeddings
+.venv/
+.venv-ml/
+cache/
+.idea/

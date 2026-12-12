@@ -1,2 +1,6 @@
 pandas>=1.5
 notebook>=7
+numpy>=1.26
+# embeddings (Python 3.10-3.12)
+torch>=2.2
+sentence-transformers>=3.0
