@@ -1,2 +1,7 @@
 pandas>=1.5
 notebook>=7
+numpy>=1.26,<3
+torch>=2.6,<3
+sentence-transformers>=5.7,<6
+transformers>=4.57,<5
+einops>=0.8,<1

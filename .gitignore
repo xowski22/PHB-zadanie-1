@@ -1,4 +1,6 @@
 __pycache__/
+.venv/
+.golem-cache/
 .ipynb_checkpoints/
 submissions/.gitkeep
 !submissions/.gitkeep
