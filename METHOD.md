@@ -101,8 +101,9 @@ sbatch --export=ALL,MODEL=.golem-cache/models/coderank-ft2 slurm/tune.sbatch
 # -> submissions/submission_test_coderank-ft2_tuned.csv
 ```
 
-Fine-tuned checkpoint: **TODO: link** (about 550 MB; loads like the published one, `trust_remote_code` with the
-Nomic BERT code shipped next to the weights).
+The fine-tuned checkpoint is not published; the commands above (or `submission.ipynb` with
+`RUN_FINETUNE = True`) rebuild it from the pinned public checkpoint and `data/train.jsonl.gz` in about 70
+minutes on one GPU. `submission.ipynb` runs the whole final pipeline, from checkpoints to the test file.
 
 ## Working with an AI agent: reflection
 
