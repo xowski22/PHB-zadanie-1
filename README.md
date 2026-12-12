@@ -64,3 +64,22 @@ python validate_submission.py submissions/submission_test_global_rerank.csv \
 ```
 
 [METHOD.md](METHOD.md) explains the ranking steps and reports the development result.
+
+## Fine-tuning CodeRankEmbed on a Slurm cluster
+
+`finetune.py` continues training CodeRankEmbed on `data/train.jsonl.gz` with a contrastive loss (in-batch
+negatives, batch 256, lr 1e-5, 1 epoch). The training code is first anonymised like dev/test by `anonymize.py`
+(`Func`, `arg_N`; the rules were checked against dev statistics), because train keeps real names that test lacks.
+
+```sh
+git clone https://github.com/xowski22/PHB-zadanie-1.git && cd PHB-zadanie-1
+git checkout osior-finetune
+bash slurm/setup.sh                    # login node: venv, pinned checkpoints, anonymised train
+mkdir -p logs && sbatch slurm/finetune.sbatch
+squeue -u $USER; tail -f logs/coderank-ft-<jobid>.out
+```
+
+The job trains, then runs `rank.py` on dev with the fine-tuned model, with and without the reranker, and writes
+`submissions/submission_test_ft.csv`. Keep the fine-tuned model only if its dev score beats 0.8844 (0.8999 with
+`--rerank`). Override settings with `sbatch --export=ALL,N_TRAIN=100000,MINI_BATCH=32 slurm/finetune.sbatch`.
+A job cut off by its time limit resumes from the last checkpoint when submitted again.

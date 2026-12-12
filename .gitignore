@@ -9,3 +9,5 @@ docs/*.log
 docs/*.out
 docs/*.fls
 docs/*.fdb_latexmk
+logs/
+data/train_anon.jsonl.gz

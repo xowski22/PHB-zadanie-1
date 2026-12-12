@@ -155,7 +155,7 @@ def main():
     parser.add_argument("--model-dir", type=Path, default=ROOT / ".golem-cache/models/coderank")
     parser.add_argument("--cache-dir", type=Path, default=ROOT / ".golem-cache/embeddings")
     parser.add_argument("--output", type=Path)
-    parser.add_argument("--device", choices=("auto", "mps", "cpu"), default="auto")
+    parser.add_argument("--device", choices=("auto", "cuda", "mps", "cpu"), default="auto")
     parser.add_argument("--batch-size", type=int, default=32)
     parser.add_argument("--rerank", action="store_true", help="re-score uncertain matches with local Qwen3")
     parser.add_argument("--global-rerank", action="store_true", help="run Qwen3 and rebalance each pool with Sinkhorn")

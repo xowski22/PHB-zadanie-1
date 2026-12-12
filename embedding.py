@@ -20,7 +20,8 @@ class CodeEncoder:
         if device == "auto":
             import torch
 
-            device = "mps" if torch.backends.mps.is_available() else "cpu"
+            device = ("cuda" if torch.cuda.is_available()
+                      else "mps" if torch.backends.mps.is_available() else "cpu")
         self.model_path = model_path
         self.cache_dir = cache_dir
         self.device = device

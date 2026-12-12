@@ -35,7 +35,7 @@ class CodeReranker:
         )
         self.model = AutoModelForCausalLM.from_pretrained(
             model_dir, local_files_only=True, use_safetensors=True,
-            dtype=torch.float16 if device == "mps" else torch.float32,
+            dtype=torch.float16 if device in ("mps", "cuda") else torch.float32,
         ).to(device).eval()
         self.prefix = self.tokenizer.encode(PREFIX, add_special_tokens=False)
         self.suffix = self.tokenizer.encode(SUFFIX, add_special_tokens=False)
