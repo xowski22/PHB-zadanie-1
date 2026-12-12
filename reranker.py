@@ -7,6 +7,7 @@ SHORTLIST_SIZE = 5
 MAX_QUERY_FRACTION = 0.20
 MAX_LOG_GAP = 2.0
 RERANK_WEIGHT = 0.40
+GLOBAL_RERANK_WEIGHT = 0.80
 MAX_TOKENS = 384
 MAX_QUERY_TOKENS = 128
 BATCH_SIZE = 16
@@ -73,11 +74,11 @@ class CodeReranker:
         return scores
 
 
-def rerank_shortlist(reranker, order, scores, queries, codes):
-    """Reorder only the first few candidates for queries with a narrow lead."""
+def score_shortlist(reranker, order, scores, queries, codes):
+    """Score the leading candidates of the least certain queries."""
     shortlist = order[:, :SHORTLIST_SIZE]
     if shortlist.shape[1] < 2:
-        return 0
+        return None
 
     log_scores = np.log(np.take_along_axis(scores, shortlist, axis=1))
     gaps = log_scores[:, 0] - log_scores[:, 1]
@@ -85,14 +86,38 @@ def rerank_shortlist(reranker, order, scores, queries, codes):
     uncertain = np.argsort(gaps, kind="stable")[:budget]
     uncertain = uncertain[gaps[uncertain] <= MAX_LOG_GAP]
     if uncertain.size == 0:
-        return 0
+        return None
 
     print(f"Qwen3: scoring {len(uncertain)} queries against {shortlist.shape[1]} candidates each", flush=True)
+    selected = shortlist[uncertain]
     cross_scores = reranker.score_pairs(
-        [queries[row] for row in uncertain for _ in shortlist[row]],
-        [codes[index] for row in uncertain for index in shortlist[row]],
+        [queries[row] for row in uncertain for _ in range(shortlist.shape[1])],
+        [codes[index] for index in selected.flat],
     ).reshape(len(uncertain), shortlist.shape[1])
-    combined = log_scores[uncertain] + RERANK_WEIGHT * cross_scores
+    return uncertain, selected, cross_scores
+
+
+def rerank_shortlist(reranker, order, scores, queries, codes):
+    """Reorder the shortlisted candidates separately for each query."""
+    measured = score_shortlist(reranker, order, scores, queries, codes)
+    if measured is None:
+        return 0
+    rows, candidates, cross_scores = measured
+    combined = np.log(scores[rows[:, None], candidates]) + RERANK_WEIGHT * cross_scores
     reranked = np.argsort(-combined, axis=1, kind="stable")
-    shortlist[uncertain] = np.take_along_axis(shortlist[uncertain], reranked, axis=1)
-    return len(uncertain)
+    order[rows, :candidates.shape[1]] = np.take_along_axis(candidates, reranked, axis=1)
+    return len(rows)
+
+
+def rerank_pool_scores(reranker, order, scores, queries, codes):
+    """Return full-pool log scores for a final round of balancing."""
+    measured = score_shortlist(reranker, order, scores, queries, codes)
+    if measured is None:
+        return None, 0
+    rows, candidates, cross_scores = measured
+    cross_scores = cross_scores.astype(np.float64)
+    # Treat a typical Qwen score within each shortlist as a neutral correction.
+    centered = cross_scores - np.median(cross_scores, axis=1, keepdims=True)
+    adjusted = np.log(scores)
+    adjusted[rows[:, None], candidates] += GLOBAL_RERANK_WEIGHT * centered
+    return adjusted, len(rows)

@@ -19,3 +19,9 @@ We used the published checkpoint on Apple M4 with 16 GB of memory. Each input is
 With `--rerank`, Qwen3-Reranker-0.6B scores the five leading candidates for up to 20% of queries in each pool. The smallest gap between the top two log scores takes priority, and the gap must be at most 2. The reranker reads the query and function together and returns the difference between the `yes` and `no` logits. We add 0.40 times that difference to the log of the initial score and re-sort the five candidates.
 
 On the 5,000 development queries, the second stage scored 5,000 pairs for 1,000 queries. It improved **MRR@100 from 0.8844 to 0.8999** and **Recall@1 from 84.34% to 86.80%**. The weight and selection threshold were chosen on `dev`. Selecting them on four pools and scoring the fifth gave a mean MRR@100 of 0.8998. [Reranker checkpoint](https://huggingface.co/Qwen/Qwen3-Reranker-0.6B/tree/e61197ed45024b0ed8a2d74b80b4d909f1255473)
+
+## Reranking with a final Sinkhorn pass
+
+With `--global-rerank`, Qwen3 scores the same pairs. For each selected query, the ranker subtracts the median Qwen3 score of its shortlist, multiplies the differences by 0.80, and adds them to the initial log scores of those candidates. It then runs 30 more rounds of Sinkhorn on the entire pool and sorts the candidates again.
+
+On `dev` this reached **0.9041 MRR@100**, **87.16% Recall@1**, and **96.14% Recall@10**, using the same 5,000 Qwen3 scores. The weight was chosen on `dev`. Choosing the settings on four pools and scoring the fifth gave a mean MRR@100 of 0.9032.

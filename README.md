@@ -55,4 +55,12 @@ python validate_submission.py submissions/submission_test_reranked.csv \
 
 Both models run locally. On a Mac with Apple Silicon the default device uses MPS when available. `--device cpu` selects CPU for both models. On Apple M4 with 16 GB of memory, the second stage took about 9.5 minutes for the 5,000 development queries with embeddings already cached. Peak process memory footprint was 3.5 GB during reranker scoring.
 
+Use `--global-rerank` to apply the Qwen3 corrections and run Sinkhorn over each whole pool again. It writes a separate submission.
+
+```sh
+python rank.py --split test --global-rerank
+python validate_submission.py submissions/submission_test_global_rerank.csv \
+  data/test_queries.jsonl data/test_candidates.jsonl
+```
+
 [METHOD.md](METHOD.md) explains the ranking steps and reports the development result.

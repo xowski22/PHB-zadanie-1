@@ -14,7 +14,7 @@ import numpy as np
 
 from embedding import CodeEncoder
 from evaluate import score
-from reranker import CodeReranker, rerank_shortlist
+from reranker import CodeReranker, rerank_pool_scores, rerank_shortlist
 
 
 MASKED = re.compile(r"\b(?:Func|arg_\d+)\b")
@@ -126,7 +126,12 @@ def write_rankings(args):
                 scores = sinkhorn(SCORE_SCALE * combined_scores)
                 order = np.argsort(-scores, axis=1, kind="stable")[:, :TOP_K]
 
-                if reranker is not None:
+                if args.global_rerank:
+                    adjusted, count = rerank_pool_scores(reranker, order, scores, query_texts, code_texts)
+                    if adjusted is not None:
+                        order = np.argsort(-sinkhorn(adjusted), axis=1, kind="stable")[:, :TOP_K]
+                    print(f"pool {pool}: rebalanced after reranking {count} of {len(query_indices)} queries", flush=True)
+                elif reranker is not None:
                     count = rerank_shortlist(reranker, order, scores, query_texts, code_texts)
                     print(f"pool {pool}: reranked {count} of {len(query_indices)} queries", flush=True)
 
@@ -153,14 +158,16 @@ def main():
     parser.add_argument("--device", choices=("auto", "mps", "cpu"), default="auto")
     parser.add_argument("--batch-size", type=int, default=32)
     parser.add_argument("--rerank", action="store_true", help="re-score uncertain matches with local Qwen3")
+    parser.add_argument("--global-rerank", action="store_true", help="run Qwen3 and rebalance each pool with Sinkhorn")
     parser.add_argument("--reranker-dir", type=Path, default=ROOT / ".golem-cache/models/qwen-reranker")
     args = parser.parse_args()
     if args.batch_size < 1:
         parser.error("--batch-size must be positive")
+    args.rerank = args.rerank or args.global_rerank
     if args.rerank and not (args.reranker_dir / "model.safetensors").is_file():
         parser.error(f"Missing Qwen3 reranker at {args.reranker_dir}. See README.md.")
     if args.output is None:
-        suffix = "_reranked" if args.rerank else ""
+        suffix = "_global_rerank" if args.global_rerank else "_reranked" if args.rerank else ""
         args.output = ROOT / "submissions" / f"submission_{args.split}{suffix}.csv"
     try:
         write_rankings(args)
