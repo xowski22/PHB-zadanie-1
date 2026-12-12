@@ -14,6 +14,7 @@ import numpy as np
 
 from embedding import CodeEncoder
 from evaluate import score
+from reranker import CodeReranker, rerank_shortlist
 
 
 MASKED = re.compile(r"\b(?:Func|arg_\d+)\b")
@@ -97,7 +98,9 @@ def write_rankings(args):
     code_vectors = encoder.encode(
         [row["code"] for row in candidates], f"{args.split}-candidates",
     )
+    device = encoder.device
     del encoder
+    reranker = CodeReranker(args.reranker_dir, device) if args.rerank else None
 
     args.output.parent.mkdir(parents=True, exist_ok=True)
     temporary_file = NamedTemporaryFile(
@@ -110,8 +113,10 @@ def write_rankings(args):
             writer.writerow(("query_id", "candidate_id", "rank"))
             for pool, query_indices in sorted(query_pools.items()):
                 candidate_indices = candidate_pools[pool]
-                query_tokens = [tokenize(queries[i]["query"]) for i in query_indices]
-                code_tokens = [tokenize(candidates[i]["code"], code=True) for i in candidate_indices]
+                query_texts = [queries[i]["query"] for i in query_indices]
+                code_texts = [candidates[i]["code"] for i in candidate_indices]
+                query_tokens = [tokenize(text) for text in query_texts]
+                code_tokens = [tokenize(text, code=True) for text in code_texts]
                 lexical_scores = 4 * np.log1p(bm25(query_tokens, code_tokens))
                 cosine_scores = query_vectors[query_indices] @ code_vectors[candidate_indices].T
                 combined_scores = (
@@ -120,6 +125,10 @@ def write_rankings(args):
                 )
                 scores = sinkhorn(SCORE_SCALE * combined_scores)
                 order = np.argsort(-scores, axis=1, kind="stable")[:, :TOP_K]
+
+                if reranker is not None:
+                    count = rerank_shortlist(reranker, order, scores, query_texts, code_texts)
+                    print(f"pool {pool}: reranked {count} of {len(query_indices)} queries", flush=True)
 
                 candidate_ids = [candidates[i]["candidate_id"] for i in candidate_indices]
                 for query_index, indices in zip(query_indices, order):
@@ -143,11 +152,16 @@ def main():
     parser.add_argument("--output", type=Path)
     parser.add_argument("--device", choices=("auto", "mps", "cpu"), default="auto")
     parser.add_argument("--batch-size", type=int, default=32)
+    parser.add_argument("--rerank", action="store_true", help="re-score uncertain matches with local Qwen3")
+    parser.add_argument("--reranker-dir", type=Path, default=ROOT / ".golem-cache/models/qwen-reranker")
     args = parser.parse_args()
     if args.batch_size < 1:
         parser.error("--batch-size must be positive")
+    if args.rerank and not (args.reranker_dir / "model.safetensors").is_file():
+        parser.error(f"Missing Qwen3 reranker at {args.reranker_dir}. See README.md.")
     if args.output is None:
-        args.output = ROOT / "submissions" / f"submission_{args.split}.csv"
+        suffix = "_reranked" if args.rerank else ""
+        args.output = ROOT / "submissions" / f"submission_{args.split}{suffix}.csv"
     try:
         write_rankings(args)
     except FileNotFoundError as error:

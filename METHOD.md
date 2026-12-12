@@ -13,3 +13,9 @@
 The official scorer measured **0.8844 MRR@100**, **84.34% Recall@1**, and **95.74% Recall@10** on the 5,000 development queries. We chose the weights and score scale on that split.
 
 We used the published checkpoint on Apple M4 with 16 GB of memory. Each input is capped at 384 tokens. The model authors report removing exact matches with downstream evaluation data, with similar examples still possible. [Run instructions](README.md) · [Model checkpoint](https://huggingface.co/nomic-ai/CodeRankEmbed/tree/3c4b60807d71f79b43f3c4363786d9493691f8b1) · [Training data](https://arxiv.org/html/2412.01007v2#S5)
+
+## Selective reranking
+
+With `--rerank`, Qwen3-Reranker-0.6B scores the five leading candidates for up to 20% of queries in each pool. The smallest gap between the top two log scores takes priority, and the gap must be at most 2. The reranker reads the query and function together and returns the difference between the `yes` and `no` logits. We add 0.40 times that difference to the log of the initial score and re-sort the five candidates.
+
+On the 5,000 development queries, the second stage scored 5,000 pairs for 1,000 queries. It improved **MRR@100 from 0.8844 to 0.8999** and **Recall@1 from 84.34% to 86.80%**. The weight and selection threshold were chosen on `dev`. Selecting them on four pools and scoring the fifth gave a mean MRR@100 of 0.8998. [Reranker checkpoint](https://huggingface.co/Qwen/Qwen3-Reranker-0.6B/tree/e61197ed45024b0ed8a2d74b80b4d909f1255473)
